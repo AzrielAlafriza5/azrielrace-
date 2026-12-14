@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: #080B14;
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Gaming Console Neon Glow Utilities */
+.glow-cyan {
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.3), inset 0 0 12px rgba(0, 229, 255, 0.14);
+}
+
+.glow-cyan-strong {
+  box-shadow: 0 0 28px rgba(0, 229, 255, 0.6), inset 0 0 16px rgba(0, 229, 255, 0.25);
+}
+
+.glow-purple {
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.32), inset 0 0 12px rgba(139, 92, 246, 0.16);
+}
+
+.glow-purple-strong {
+  box-shadow: 0 0 28px rgba(139, 92, 246, 0.65), inset 0 0 16px rgba(139, 92, 246, 0.28);
+}
+
+.glow-lime {
+  box-shadow: 0 0 18px rgba(163, 255, 18, 0.28), inset 0 0 12px rgba(163, 255, 18, 0.14);
+}
+
+.glow-lime-strong {
+  box-shadow: 0 0 28px rgba(163, 255, 18, 0.65), inset 0 0 16px rgba(163, 255, 18, 0.28);
+}
+
+.gamepad-surface {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.console-grid-bg {
+  background-color: #080B14;
+  background-image:
+    radial-gradient(circle at 15% 25%, rgba(0, 229, 255, 0.09) 0%, transparent 45%),
+    radial-gradient(circle at 85% 75%, rgba(139, 92, 246, 0.1) 0%, transparent 45%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

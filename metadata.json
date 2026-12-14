@@ -1,0 +1,6 @@
+{
+  "name": "AZRIL CONTROLLER",
+  "description": "Wireless smartphone virtual gamepad for 3D arcade racing games over local Wi-Fi WebSocket.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

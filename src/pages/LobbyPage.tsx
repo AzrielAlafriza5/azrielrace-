@@ -1,0 +1,402 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  ArrowLeft,
+  Plus,
+  Minus,
+  Play,
+  Copy,
+  Check,
+  CarFront,
+  Flag,
+  QrCode,
+  Wifi,
+  Gamepad2,
+  XCircle,
+} from 'lucide-react';
+import {
+  ControllerInputPayload,
+  PlayerSlotNumber,
+  RoomState,
+  ServerInfoResponse,
+} from '../types/controller';
+import { TRACK_DEFINITIONS } from '../game/tracks/trackDefinitions';
+import { TrackPreviewCanvas } from '../game/tracks/TrackPreviewCanvas';
+import { buildControllerJoinUrl, fetchServerInfo } from '../services/roomManager';
+import { PlayerSlotCard } from '../components/lobby/PlayerSlotCard';
+import { InputSimulatorModal } from '../components/lobby/InputSimulatorModal';
+
+interface LobbyPageProps {
+  room: RoomState | null;
+  onAttachOrCreateRoom: () => void;
+  onAddPlayer: () => void;
+  onRemovePlayer: (slot?: PlayerSlotNumber) => void;
+  onKickPlayer: (slot: PlayerSlotNumber) => void;
+  onUpdatePlayer: (
+    controllerId: string,
+    patch: { name?: string; vehicleId?: string; vehicleColor?: string; ready?: boolean }
+  ) => void;
+  onUpdateRoomSettings: (patch: { trackId?: string; totalLaps?: number }) => void;
+  onCloseRoom: () => void;
+  onOpenGarage: () => void;
+  onStartRace: () => void;
+  onExitHome: () => void;
+  onInjectSimulatedInput: (payload: ControllerInputPayload) => void;
+}
+
+export const LobbyPage: React.FC<LobbyPageProps> = ({
+  room,
+  onAttachOrCreateRoom,
+  onAddPlayer,
+  onRemovePlayer,
+  onKickPlayer,
+  onUpdatePlayer,
+  onUpdateRoomSettings,
+  onCloseRoom,
+  onOpenGarage,
+  onStartRace,
+  onExitHome,
+  onInjectSimulatedInput,
+}) => {
+  const [serverInfo, setServerInfo] = useState<ServerInfoResponse | null>(null);
+  const [urlMode, setUrlMode] = useState<'lan' | 'origin'>('lan');
+  const [copied, setCopied] = useState(false);
+  const [simulatorOpen, setSimulatorOpen] = useState(false);
+
+  useEffect(() => {
+    fetchServerInfo().then((info) => {
+      if (info) setServerInfo(info);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!room) {
+      onAttachOrCreateRoom();
+    }
+  }, [room, onAttachOrCreateRoom]);
+
+  const joinUrl = useMemo(() => {
+    if (!room) return '';
+    return buildControllerJoinUrl({
+      roomId: room.roomId,
+      roomToken: room.roomToken,
+      lanIp: serverInfo?.primaryIp,
+      port: serverInfo?.port || 3000,
+      preferLan: urlMode === 'lan',
+    });
+  }, [room, serverInfo, urlMode]);
+
+  const handleCopy = async () => {
+    if (!joinUrl) return;
+    try {
+      await navigator.clipboard.writeText(joinUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore
+    }
+  };
+
+  if (!room) {
+    return (
+      <div className="min-h-dvh w-full console-grid-bg text-white flex flex-col items-center justify-center p-6">
+        <div className="rounded-2xl bg-[#111827] border border-slate-700 p-6 text-center space-y-3">
+          <p className="font-display text-lg font-bold text-[#00E5FF]">MEMBUAT ROOM MULTIPLAYER...</p>
+          <p className="text-xs text-[#94A3B8]">Menghubungkan ke server konsol lokal...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const activePlayers = room.players.filter(
+    (p) => p.status === 'connected' || p.status === 'ready'
+  );
+  const selectedTrack =
+    TRACK_DEFINITIONS.find((t) => t.id === room.trackId) || TRACK_DEFINITIONS[0];
+
+  return (
+    <div className="min-h-dvh w-full console-grid-bg text-white flex flex-col">
+      {/* Header */}
+      <header className="w-full max-w-7xl mx-auto px-4 sm:px-8 pt-4 pb-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onExitHome}
+            className="min-h-[42px] px-3.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Menu</span>
+          </button>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-white">
+                MULTIPLAYER LOBBY
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#00E5FF]/15 border border-[#00E5FF]/45 font-mono-tabular text-xs font-bold text-[#00E5FF]">
+                {room.roomId}
+              </span>
+            </div>
+            <p className="text-[11px] text-[#94A3B8]">
+              Scan QR Code dari HP untuk otomatis mendapat slot Player 1–4
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSimulatorOpen(true)}
+            className="min-h-[40px] px-3 py-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-[#8B5CF6]/50 text-purple-200 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Gamepad2 className="w-4 h-4 text-[#8B5CF6]" />
+            <span>INTERNAL SIMULATOR</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenGarage}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-[#00E5FF]/50 text-[#00E5FF] text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <CarFront className="w-4 h-4" />
+            <span>3D GARAGE</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onCloseRoom();
+              onExitHome();
+            }}
+            className="min-h-[40px] px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <XCircle className="w-4 h-4" />
+            <span>CLOSE ROOM</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: QR Code + Track & Lap Settings */}
+        <section className="lg:col-span-7 space-y-5">
+          {/* QR Join Card */}
+          <div className="rounded-3xl bg-[#111827] border border-slate-700/75 p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <div className="md:col-span-5 flex flex-col items-center">
+              <div className="p-3.5 rounded-2xl bg-white shadow-lg">
+                <QRCodeSVG
+                  value={joinUrl}
+                  size={176}
+                  level="M"
+                  bgColor="#FFFFFF"
+                  fgColor="#080B14"
+                />
+              </div>
+            </div>
+
+            <div className="md:col-span-7 space-y-3.5">
+              <div>
+                <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
+                  <QrCode className="w-4 h-4 text-[#00E5FF]" />
+                  <span>JOIN VIA QR CODE</span>
+                </h2>
+                <p className="text-xs text-[#94A3B8] mt-0.5">
+                  Token Room: <strong className="font-mono-tabular text-white">{room.roomToken}</strong> · Maksimal 4 HP
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#080B14] border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setUrlMode('lan')}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    urlMode === 'lan'
+                      ? 'bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40'
+                      : 'text-[#94A3B8] hover:text-white'
+                  }`}
+                >
+                  Wi-Fi LAN IP ({serverInfo?.primaryIp || 'auto'})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUrlMode('origin')}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    urlMode === 'origin'
+                      ? 'bg-[#8B5CF6]/20 text-purple-200 border border-[#8B5CF6]/40'
+                      : 'text-[#94A3B8] hover:text-white'
+                  }`}
+                >
+                  URL Browser Ini
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#080B14] border border-slate-800">
+                <span className="font-mono-tabular text-[11px] text-slate-300 truncate flex-1">
+                  {joinUrl}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#A3FF12]" />
+                      <span>Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Salin</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] text-[#94A3B8]">
+                <Wifi className="w-3.5 h-3.5 text-[#A3FF12] shrink-0" />
+                <span>
+                  Buka URL di browser HP tanpa instalasi. Pemain bisa scan langsung dengan kamera.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Track Selector & 3D Preview */}
+          <div className="rounded-3xl bg-[#111827] border border-slate-700/75 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
+                  <Flag className="w-4 h-4 text-[#A3FF12]" />
+                  <span>PILIH SIRKUIT & JUMLAH LAP</span>
+                </h2>
+                <p className="text-xs text-[#94A3B8] mt-0.5">{selectedTrack.subtitle}</p>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-[#94A3B8] mr-1">Laps:</span>
+                {[1, 2, 3, 4, 5].map((lapNum) => (
+                  <button
+                    key={lapNum}
+                    type="button"
+                    onClick={() => onUpdateRoomSettings({ totalLaps: lapNum })}
+                    className={`w-9 h-9 rounded-xl border font-mono-tabular text-xs font-bold cursor-pointer ${
+                      room.totalLaps === lapNum
+                        ? 'bg-[#A3FF12] border-[#A3FF12] text-[#080B14]'
+                        : 'bg-[#080B14] border-slate-700 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {lapNum}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div className="md:col-span-5 h-[170px] rounded-2xl overflow-hidden border border-slate-800 bg-[#080B14]">
+                <TrackPreviewCanvas trackId={room.trackId} />
+              </div>
+
+              <div className="md:col-span-7 grid grid-cols-2 gap-2.5">
+                {TRACK_DEFINITIONS.map((trk) => {
+                  const selected = trk.id === room.trackId;
+                  return (
+                    <button
+                      key={trk.id}
+                      type="button"
+                      onClick={() => onUpdateRoomSettings({ trackId: trk.id })}
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        selected
+                          ? 'bg-[#00E5FF]/12 border-[#00E5FF] glow-cyan'
+                          : 'bg-[#080B14] border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: trk.accentColor }}
+                        />
+                        <span className="text-[10px] font-mono-tabular text-[#94A3B8]">
+                          {trk.difficulty}
+                        </span>
+                      </div>
+                      <span className="font-display text-sm font-bold text-white block mt-2">
+                        {trk.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right: Players List & Start Game */}
+        <section className="lg:col-span-5 space-y-4">
+          <div className="rounded-3xl bg-[#111827] border border-slate-700/75 p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-white">
+                  PEMAIN ({activePlayers.length}/{room.maxPlayers} TERHUBUNG)
+                </h2>
+                <p className="text-[11px] text-[#94A3B8]">
+                  Minimal 1 pemain siap untuk memulai balapan
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onRemovePlayer()}
+                  disabled={room.maxPlayers <= 1}
+                  className="w-9 h-9 rounded-xl bg-[#080B14] border border-slate-700 disabled:opacity-40 text-white flex items-center justify-center hover:border-slate-500 cursor-pointer"
+                  title="Kurangi slot pemain"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onAddPlayer}
+                  disabled={room.maxPlayers >= 4}
+                  className="w-9 h-9 rounded-xl bg-[#080B14] border border-[#00E5FF]/55 disabled:opacity-40 text-[#00E5FF] flex items-center justify-center hover:bg-[#00E5FF]/15 cursor-pointer"
+                  title="Tambah slot pemain (maks 4)"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {room.players.map((p) => (
+                <PlayerSlotCard
+                  key={p.slot}
+                  player={p}
+                  canRemove={room.maxPlayers > 1}
+                  onUpdatePlayer={onUpdatePlayer}
+                  onKickPlayer={onKickPlayer}
+                  onRemoveSlot={(slot) => onRemovePlayer(slot)}
+                  onOpenGarage={onOpenGarage}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={onStartRace}
+              className="w-full min-h-[56px] px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#A3FF12] to-[#22C55E] hover:brightness-105 text-[#080B14] font-display font-bold text-lg tracking-wider flex items-center justify-center gap-2 glow-lime-strong transition-transform active:scale-[0.98] cursor-pointer"
+            >
+              <Play className="w-5 h-5 fill-current" />
+              <span>START GAME ({room.players.length} PEMAIN)</span>
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <InputSimulatorModal
+        open={simulatorOpen}
+        players={room.players}
+        onInjectInput={onInjectSimulatedInput}
+        onClose={() => setSimulatorOpen(false)}
+      />
+    </div>
+  );
+};
