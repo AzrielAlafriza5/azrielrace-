@@ -289,7 +289,7 @@ export function attachUnifiedAzrilServer(
   app.post('/api/rooms', (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const room = roomManager.createRoom({
-      maxPlayers: typeof body.maxPlayers === 'number' ? body.maxPlayers : 4,
+      maxPlayers: typeof body.maxPlayers === 'number' ? body.maxPlayers : 1,
       trackId: typeof body.trackId === 'string' ? body.trackId : 'green-valley',
       totalLaps: typeof body.totalLaps === 'number' ? body.totalLaps : 3,
     });

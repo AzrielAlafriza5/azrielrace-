@@ -30,22 +30,22 @@ const STATUS_BADGE: Record<
   { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   waiting: {
-    label: 'Waiting for Player',
-    className: 'bg-slate-800/90 text-slate-300 border-slate-700',
+    label: 'Menunggu Scan QR',
+    className: 'bg-slate-800/90 text-amber-300 border-amber-500/35',
     icon: Clock,
   },
   connected: {
-    label: 'Connected',
+    label: 'HP Terhubung',
     className: 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/45',
     icon: Smartphone,
   },
   ready: {
-    label: 'Ready',
+    label: 'Siap Balapan',
     className: 'bg-[#A3FF12]/15 text-[#A3FF12] border-[#A3FF12]/50',
     icon: CheckCircle2,
   },
   disconnected: {
-    label: 'Disconnected',
+    label: 'HP Terputus',
     className: 'bg-rose-500/15 text-rose-300 border-rose-500/45',
     icon: WifiOff,
   },
@@ -168,15 +168,20 @@ export const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            disabled={player.status !== 'connected' && player.status !== 'ready'}
             onClick={() =>
               onUpdatePlayer(player.controllerId, { ready: player.status !== 'ready' })
             }
-            className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-display font-bold transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-display font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
               player.status === 'ready'
                 ? 'bg-[#A3FF12] border-[#A3FF12] text-[#080B14]'
                 : 'bg-[#080B14] border-slate-700 text-slate-300 hover:border-[#A3FF12]'
             }`}
-            title="Toggle Ready status"
+            title={
+              player.status === 'connected' || player.status === 'ready'
+                ? 'Toggle Ready status'
+                : 'Scan QR Code terlebih dahulu untuk mengaktifkan pemain ini'
+            }
           >
             {player.status === 'ready' ? 'READY ✓' : 'SET READY'}
           </button>

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowLeft,
-  Plus,
   Minus,
   Play,
   Copy,
@@ -13,6 +12,9 @@ import {
   Wifi,
   Gamepad2,
   XCircle,
+  Lock,
+  UserPlus,
+  AlertCircle,
 } from 'lucide-react';
 import {
   ControllerInputPayload,
@@ -25,9 +27,11 @@ import { TrackPreviewCanvas } from '../game/tracks/TrackPreviewCanvas';
 import { buildControllerJoinUrl, fetchServerInfo } from '../services/roomManager';
 import { PlayerSlotCard } from '../components/lobby/PlayerSlotCard';
 import { InputSimulatorModal } from '../components/lobby/InputSimulatorModal';
+import { playUiClick, playUiConfirm, unlockAudio } from '../services/soundEffects';
 
 interface LobbyPageProps {
   room: RoomState | null;
+  soundEnabled?: boolean;
   onAttachOrCreateRoom: () => void;
   onAddPlayer: () => void;
   onRemovePlayer: (slot?: PlayerSlotNumber) => void;
@@ -46,6 +50,7 @@ interface LobbyPageProps {
 
 export const LobbyPage: React.FC<LobbyPageProps> = ({
   room,
+  soundEnabled = true,
   onAttachOrCreateRoom,
   onAddPlayer,
   onRemovePlayer,
@@ -111,6 +116,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const activePlayers = room.players.filter(
     (p) => p.status === 'connected' || p.status === 'ready'
   );
+  const canStartRace = activePlayers.length >= 1;
   const selectedTrack =
     TRACK_DEFINITIONS.find((t) => t.id === room.trackId) || TRACK_DEFINITIONS[0];
 
@@ -333,37 +339,65 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         {/* Right: Players List & Start Game */}
         <section className="lg:col-span-5 space-y-4">
           <div className="rounded-3xl bg-[#111827] border border-slate-700/75 p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base font-bold text-white">
                   PEMAIN ({activePlayers.length}/{room.maxPlayers} TERHUBUNG)
                 </h2>
                 <p className="text-[11px] text-[#94A3B8]">
-                  Minimal 1 pemain siap untuk memulai balapan
+                  Wajib scan QR di awal · Tambah hingga 4 player
                 </p>
               </div>
 
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => onRemovePlayer()}
+                  onClick={() => {
+                    unlockAudio();
+                    playUiClick(soundEnabled);
+                    onRemovePlayer();
+                  }}
                   disabled={room.maxPlayers <= 1}
-                  className="w-9 h-9 rounded-xl bg-[#080B14] border border-slate-700 disabled:opacity-40 text-white flex items-center justify-center hover:border-slate-500 cursor-pointer"
+                  className="w-9 h-9 rounded-xl bg-[#080B14] border border-slate-700 disabled:opacity-40 text-white flex items-center justify-center hover:border-slate-500 cursor-pointer disabled:cursor-not-allowed"
                   title="Kurangi slot pemain"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={onAddPlayer}
+                  onClick={() => {
+                    unlockAudio();
+                    playUiClick(soundEnabled);
+                    onAddPlayer();
+                  }}
                   disabled={room.maxPlayers >= 4}
-                  className="w-9 h-9 rounded-xl bg-[#080B14] border border-[#00E5FF]/55 disabled:opacity-40 text-[#00E5FF] flex items-center justify-center hover:bg-[#00E5FF]/15 cursor-pointer"
-                  title="Tambah slot pemain (maks 4)"
+                  className="min-h-[36px] px-3 rounded-xl bg-[#00E5FF]/15 border border-[#00E5FF]/60 disabled:opacity-40 text-[#00E5FF] font-display font-bold text-xs flex items-center gap-1.5 hover:bg-[#00E5FF]/25 cursor-pointer disabled:cursor-not-allowed"
+                  title="Tambah slot pemain (maksimal 4)"
                 >
-                  <Plus className="w-4 h-4" />
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{room.maxPlayers >= 4 ? 'MAKS 4P' : '+ TAMBAH PLAYER'}</span>
                 </button>
               </div>
             </div>
+
+            {!canStartRace ? (
+              <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/45 text-amber-200 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <strong className="text-amber-300 block">
+                    Scan QR Code Wajib Sebelum Balapan
+                  </strong>
+                  Scan QR Code di samping menggunakan HP untuk menghubungkan Player 1. Pemain lain juga bisa langsung scan QR atau ditambahkan lewat tombol <strong>+ TAMBAH PLAYER</strong>.
+                </div>
+              </div>
+            ) : activePlayers.length < room.players.length ? (
+              <div className="p-3 rounded-2xl bg-[#00E5FF]/10 border border-[#00E5FF]/35 text-[#00E5FF] text-[11px] flex items-center gap-2">
+                <QrCode className="w-4 h-4 shrink-0" />
+                <span>
+                  {activePlayers.length} dari {room.players.length} slot sudah scan QR. Hanya pemain yang terhubung yang masuk lintasan.
+                </span>
+              </div>
+            ) : null}
 
             <div className="space-y-3">
               {room.players.map((p) => (
@@ -379,13 +413,47 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
               ))}
             </div>
 
+            {room.maxPlayers < 4 && (
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  playUiClick(soundEnabled);
+                  onAddPlayer();
+                }}
+                className="w-full min-h-[44px] px-4 rounded-2xl bg-[#080B14] hover:bg-slate-900 border border-dashed border-[#00E5FF]/55 text-[#00E5FF] font-display font-bold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>TAMBAH PLAYER {room.maxPlayers + 1} (SLOT {room.maxPlayers}/4)</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={onStartRace}
-              className="w-full min-h-[56px] px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#A3FF12] to-[#22C55E] hover:brightness-105 text-[#080B14] font-display font-bold text-lg tracking-wider flex items-center justify-center gap-2 glow-lime-strong transition-transform active:scale-[0.98] cursor-pointer"
+              disabled={!canStartRace}
+              onClick={() => {
+                if (!canStartRace) return;
+                unlockAudio();
+                playUiConfirm(soundEnabled);
+                onStartRace();
+              }}
+              className={`w-full min-h-[56px] px-6 py-3.5 rounded-2xl font-display font-bold text-base sm:text-lg tracking-wider flex items-center justify-center gap-2 transition-all ${
+                canStartRace
+                  ? 'bg-gradient-to-r from-[#A3FF12] to-[#22C55E] hover:brightness-105 text-[#080B14] glow-lime-strong active:scale-[0.98] cursor-pointer'
+                  : 'bg-slate-800/90 border border-slate-700 text-slate-400 cursor-not-allowed'
+              }`}
             >
-              <Play className="w-5 h-5 fill-current" />
-              <span>START GAME ({room.players.length} PEMAIN)</span>
+              {canStartRace ? (
+                <>
+                  <Play className="w-5 h-5 fill-current" />
+                  <span>START GAME ({activePlayers.length} PEMAIN)</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-5 h-5" />
+                  <span>SCAN QR UNTUK MULAI (0 HP TERHUBUNG)</span>
+                </>
+              )}
             </button>
           </div>
         </section>

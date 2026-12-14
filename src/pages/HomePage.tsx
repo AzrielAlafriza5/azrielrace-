@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Play,
   Users,
   CarFront,
   Settings,
@@ -27,7 +26,6 @@ interface HomePageProps {
   soloVehicleColor: string;
   onUpdateSettings: (next: ConsoleSettings) => void;
   onPlayMultiplayer: () => void;
-  onQuickSoloRace: () => void;
   onOpenGarage: () => void;
   onOpenStandaloneController: () => void;
   onOpenTestMode: () => void;
@@ -39,7 +37,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   soloVehicleColor,
   onUpdateSettings,
   onPlayMultiplayer,
-  onQuickSoloRace,
   onOpenGarage,
   onOpenStandaloneController,
   onOpenTestMode,
@@ -129,8 +126,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               Balap 4 Pemain di Laptop dengan HP Tanpa Instalasi
             </h2>
             <p className="text-sm sm:text-base text-[#94A3B8] max-w-xl leading-relaxed">
-              Buat room di laptop, scan QR Code dari smartphone teman lewat browser HP, pilih mobil
-              di garasi 3D, dan balapan split-screen bersama secara real-time di jaringan Wi-Fi lokal.
+              Pemain wajib scan QR Code dari smartphone di awal untuk terhubung ke room laptop,
+              lalu tambahkan 1–4 pemain dan balapan split-screen bersama secara real-time di Wi-Fi lokal.
             </p>
           </div>
 
@@ -143,44 +140,44 @@ export const HomePage: React.FC<HomePageProps> = ({
                 playUiConfirm(consoleSettings.soundEnabled);
                 onPlayMultiplayer();
               }}
-              className="w-full min-h-[62px] px-6 py-4 rounded-2xl bg-gradient-to-r from-[#00E5FF] via-[#0EA5E9] to-[#8B5CF6] hover:brightness-110 text-white font-display font-bold text-lg tracking-wider flex items-center justify-between glow-cyan-strong transition-transform active:scale-[0.98] cursor-pointer"
+              className="w-full min-h-[64px] px-6 py-4 rounded-2xl bg-gradient-to-r from-[#00E5FF] via-[#0EA5E9] to-[#8B5CF6] hover:brightness-110 text-white font-display font-bold text-lg tracking-wider flex items-center justify-between glow-cyan-strong transition-transform active:scale-[0.98] cursor-pointer"
             >
               <span className="flex items-center gap-3">
-                <Users className="w-6 h-6" />
-                <span>PLAY LOCAL MULTIPLAYER</span>
+                <QrCode className="w-6 h-6" />
+                <span>SCAN QR &amp; MULAI LOBBY</span>
               </span>
-              <span className="text-xs px-2.5 py-1 rounded-lg bg-[#080B14]/45 border border-white/20">
-                1–4 HP · QR
+              <span className="text-xs px-2.5 py-1 rounded-lg bg-[#080B14]/55 border border-white/20">
+                WAJIB SCAN · 1–4 HP
               </span>
             </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  unlockAudio();
-                  playUiConfirm(consoleSettings.soundEnabled);
-                  onQuickSoloRace();
-                }}
-                className="min-h-[54px] px-5 py-3 rounded-2xl bg-[#A3FF12] hover:bg-[#B8FF47] text-[#080B14] font-display font-bold text-sm tracking-wide flex items-center justify-center gap-2 glow-lime transition-transform active:scale-[0.98] cursor-pointer"
-              >
-                <Play className="w-5 h-5 fill-current" />
-                <span>QUICK SOLO RACE</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  unlockAudio();
-                  playUiClick(consoleSettings.soundEnabled);
-                  onOpenGarage();
-                }}
-                className="min-h-[54px] px-5 py-3 rounded-2xl bg-[#111827] hover:bg-slate-800 border border-[#00E5FF]/55 text-white font-display font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <CarFront className="w-5 h-5 text-[#00E5FF]" />
-                <span>GARAGE (8 MOBIL)</span>
-              </button>
+            <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-[#111827]/90 border border-slate-800 text-[11px] text-slate-300">
+              <div className="flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-[#00E5FF] shrink-0" />
+                <span>1. Scan QR di HP</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#A3FF12] shrink-0" />
+                <span>2. Tambah Player</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CarFront className="w-4 h-4 text-[#8B5CF6] shrink-0" />
+                <span>3. Mulai Balapan</span>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                unlockAudio();
+                playUiClick(consoleSettings.soundEnabled);
+                onOpenGarage();
+              }}
+              className="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-[#111827] hover:bg-slate-800 border border-[#00E5FF]/55 text-white font-display font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <CarFront className="w-5 h-5 text-[#00E5FF]" />
+              <span>GARAGE PREVIEW (8 MOBIL)</span>
+            </button>
 
             {/* Controller & Diagnostics Row */}
             <div className="grid grid-cols-2 gap-3 pt-2">

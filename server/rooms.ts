@@ -45,7 +45,7 @@ export class RoomManager {
   }): RoomState {
     const roomId = `ROOM${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const roomToken = crypto.randomBytes(4).toString('hex').toUpperCase();
-    const maxPlayers = Math.max(1, Math.min(4, Number(options?.maxPlayers) || 4));
+    const maxPlayers = Math.max(1, Math.min(4, Number(options?.maxPlayers) || 1));
     const totalLaps = Math.max(1, Math.min(5, Number(options?.totalLaps) || 3));
     const trackId = typeof options?.trackId === 'string' && options.trackId ? options.trackId : 'green-valley';
 
@@ -165,7 +165,14 @@ export class RoomManager {
     // 2. Find first waiting or disconnected slot so no two devices share a player number
     let target = room.players.find((p) => p.status === 'waiting' || p.status === 'disconnected');
 
-    // 3. If all current slots are occupied and room < 4, auto-expand up to 4? Only if room.maxPlayers allows or keep strict limit.
+    // 3. Auto-expand up to 4 players when additional smartphones scan the QR code
+    if (!target && room.players.length < 4) {
+      const nextSlotNum = (room.players.length + 1) as PlayerSlotNumber;
+      target = createPlayerSlot(nextSlotNum);
+      room.players.push(target);
+      room.maxPlayers = room.players.length;
+    }
+
     if (!target) {
       return null;
     }

@@ -18,7 +18,6 @@ import {
   ButtonState,
   ConsoleSettings,
   ControllerPreferences,
-  PlayerSlot,
   RaceResultEntry,
 } from './types/controller';
 import {
@@ -57,10 +56,9 @@ export default function App() {
   );
   const [preferences, setPreferences] = useState<ControllerPreferences>(() => loadPreferences());
 
-  // Solo mode vehicle & results
+  // Showcase hero vehicle & results
   const [soloVehicleId, setSoloVehicleId] = useState('speedster');
   const [soloVehicleColor, setSoloVehicleColor] = useState('#00E5FF');
-  const [isSoloMode, setIsSoloMode] = useState(false);
   const [raceResults, setRaceResults] = useState<RaceResultEntry[]>([]);
   const [garageOpen, setGarageOpen] = useState(false);
 
@@ -130,49 +128,37 @@ export default function App() {
     setPreferences((prev) => resetControllerLayoutPreferences(prev));
   }, []);
 
-  const soloPlayerList: PlayerSlot[] = useMemo(
-    () => [
-      {
-        slot: 1,
-        controllerId: 'player1',
-        name: 'Player 1',
-        avatar: 'p1',
-        colorName: 'Cyan',
-        colorHex: '#00E5FF',
-        status: 'ready',
-        vehicleId: soloVehicleId,
-        vehicleColor: soloVehicleColor,
-        connectionId: null,
-        latencyMs: null,
-        connectedAt: null,
-      },
-    ],
-    [soloVehicleId, soloVehicleColor]
-  );
+  const connectedRoomPlayers = useMemo(() => {
+    if (!room) return [];
+    return room.players.filter((p) => p.status === 'connected' || p.status === 'ready');
+  }, [room]);
 
-  const activePlayers = useMemo(() => {
-    if (isSoloMode || !room || room.players.length === 0) return soloPlayerList;
-    return room.players;
-  }, [isSoloMode, room, soloPlayerList]);
+  const activeTrackId = room ? room.trackId : 'green-valley';
+  const activeTotalLaps = room ? room.totalLaps : 3;
 
-  const activeTrackId = isSoloMode || !room ? 'green-valley' : room.trackId;
-  const activeTotalLaps = isSoloMode || !room ? 3 : room.totalLaps;
+  // Enforce mandatory QR scan before entering /game (prevents direct URL bypass without connected phones)
+  useEffect(() => {
+    if (route === '/game' && (!room || connectedRoomPlayers.length === 0)) {
+      attachOrCreateRoom();
+      navigate('/lobby');
+    }
+  }, [route, room, connectedRoomPlayers.length, attachOrCreateRoom, navigate]);
 
   const handleStartMultiplayerRace = useCallback(() => {
-    setIsSoloMode(false);
+    if (!room || connectedRoomPlayers.length === 0) return;
     updateRoomSettings({ status: 'racing' });
     navigate('/game');
-  }, [navigate, updateRoomSettings]);
+  }, [room, connectedRoomPlayers.length, navigate, updateRoomSettings]);
 
   const handleRaceFinished = useCallback(
     (results: RaceResultEntry[]) => {
       setRaceResults(results);
-      if (!isSoloMode && room) {
+      if (room) {
         updateRoomSettings({ status: 'finished', results });
       }
       navigate('/results');
     },
-    [isSoloMode, room, updateRoomSettings, navigate]
+    [room, updateRoomSettings, navigate]
   );
 
   if (route === '/controller' || route === '/controller-standalone') {
@@ -203,10 +189,10 @@ export default function App() {
     );
   }
 
-  if (route === '/game') {
+  if (route === '/game' && room && connectedRoomPlayers.length > 0) {
     return (
       <GamePage
-        players={activePlayers}
+        players={connectedRoomPlayers}
         trackId={activeTrackId}
         totalLaps={activeTotalLaps}
         consoleSettings={consoleSettings}
@@ -214,12 +200,8 @@ export default function App() {
         inputsByPlayerRef={inputsByPlayerRef}
         onRaceFinished={handleRaceFinished}
         onBackToLobby={() => {
-          if (isSoloMode) {
-            navigate('/');
-          } else {
-            updateRoomSettings({ status: 'lobby' });
-            navigate('/lobby');
-          }
+          updateRoomSettings({ status: 'lobby' });
+          navigate('/lobby');
         }}
         onExitHome={() => navigate('/')}
       />
@@ -232,29 +214,33 @@ export default function App() {
         results={raceResults}
         trackId={activeTrackId}
         onRaceAgain={() => {
-          if (!isSoloMode && room) {
+          if (room && connectedRoomPlayers.length > 0) {
             updateRoomSettings({ status: 'racing' });
+            navigate('/game');
+          } else {
+            attachOrCreateRoom();
+            navigate('/lobby');
           }
-          navigate('/game');
         }}
         onBackToLobby={() => {
-          if (isSoloMode) {
-            navigate('/lobby');
-          } else {
+          if (room) {
             updateRoomSettings({ status: 'lobby' });
-            navigate('/lobby');
+          } else {
+            attachOrCreateRoom();
           }
+          navigate('/lobby');
         }}
         onExitHome={() => navigate('/')}
       />
     );
   }
 
-  if (route === '/lobby') {
+  if (route === '/lobby' || route === '/game') {
     return (
       <>
         <LobbyPage
           room={room}
+          soundEnabled={consoleSettings.soundEnabled}
           onAttachOrCreateRoom={() => attachOrCreateRoom()}
           onAddPlayer={addPlayerSlot}
           onRemovePlayer={removePlayerSlot}
@@ -288,13 +274,8 @@ export default function App() {
         soloVehicleColor={soloVehicleColor}
         onUpdateSettings={handleUpdateConsoleSettings}
         onPlayMultiplayer={() => {
-          setIsSoloMode(false);
           attachOrCreateRoom();
           navigate('/lobby');
-        }}
-        onQuickSoloRace={() => {
-          setIsSoloMode(true);
-          navigate('/game');
         }}
         onOpenGarage={() => setGarageOpen(true)}
         onOpenStandaloneController={() => navigate('/controller-standalone')}
