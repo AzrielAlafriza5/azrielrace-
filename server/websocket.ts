@@ -3,8 +3,8 @@ import express from 'express';
 import http from 'http';
 import os from 'os';
 import { WebSocket, WebSocketServer } from 'ws';
-import { PlayerSlotNumber } from './players.ts';
-import { RaceResultEntry, roomManager, RoomMatchStatus, RoomState } from './rooms.ts';
+import type { PlayerSlotNumber } from './players.ts';
+import { type RaceResultEntry, roomManager, type RoomMatchStatus, type RoomState } from './rooms.ts';
 
 export const PROTOCOL_VERSION = '1.0';
 

@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import {
   createPlayerSlot,
-  PlayerSlot,
-  PlayerSlotNumber,
+  type PlayerSlot,
+  type PlayerSlotNumber,
   sanitizeHexColor,
   sanitizePlayerName,
   sanitizeVehicleId,

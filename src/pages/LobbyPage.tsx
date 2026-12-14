@@ -15,24 +15,35 @@ import {
   Lock,
   UserPlus,
   AlertCircle,
+  RefreshCw,
+  Globe,
 } from 'lucide-react';
 import {
   ControllerInputPayload,
   PlayerSlotNumber,
   RoomState,
   ServerInfoResponse,
+  WebSocketStateSnapshot,
 } from '../types/controller';
 import { TRACK_DEFINITIONS } from '../game/tracks/trackDefinitions';
 import { TrackPreviewCanvas } from '../game/tracks/TrackPreviewCanvas';
 import { buildControllerJoinUrl, fetchServerInfo } from '../services/roomManager';
+import { P2PHostStatus } from '../services/p2pTransport';
+import { RoomTransportMode } from '../hooks/useRoomSocket';
 import { PlayerSlotCard } from '../components/lobby/PlayerSlotCard';
 import { InputSimulatorModal } from '../components/lobby/InputSimulatorModal';
 import { playUiClick, playUiConfirm, unlockAudio } from '../services/soundEffects';
 
 interface LobbyPageProps {
   room: RoomState | null;
+  transportMode: RoomTransportMode;
+  p2pStatus: P2PHostStatus;
+  p2pError: string | null;
+  wsState: WebSocketStateSnapshot | null;
   soundEnabled?: boolean;
   onAttachOrCreateRoom: () => void;
+  onRetryConnection: () => void;
+  onSwitchToP2P: () => void;
   onAddPlayer: () => void;
   onRemovePlayer: (slot?: PlayerSlotNumber) => void;
   onKickPlayer: (slot: PlayerSlotNumber) => void;
@@ -50,8 +61,14 @@ interface LobbyPageProps {
 
 export const LobbyPage: React.FC<LobbyPageProps> = ({
   room,
+  transportMode,
+  p2pStatus,
+  p2pError,
+  wsState,
   soundEnabled = true,
   onAttachOrCreateRoom,
+  onRetryConnection,
+  onSwitchToP2P,
   onAddPlayer,
   onRemovePlayer,
   onKickPlayer,
@@ -69,10 +86,11 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const [simulatorOpen, setSimulatorOpen] = useState(false);
 
   useEffect(() => {
+    if (transportMode !== 'ws') return;
     fetchServerInfo().then((info) => {
       if (info) setServerInfo(info);
     });
-  }, []);
+  }, [transportMode]);
 
   useEffect(() => {
     if (!room) {
@@ -88,8 +106,9 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
       lanIp: serverInfo?.primaryIp,
       port: serverInfo?.port || 3000,
       preferLan: urlMode === 'lan',
+      transportMode: transportMode === 'p2p' ? 'p2p' : 'ws',
     });
-  }, [room, serverInfo, urlMode]);
+  }, [room, serverInfo, urlMode, transportMode]);
 
   const handleCopy = async () => {
     if (!joinUrl) return;
@@ -105,9 +124,40 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   if (!room) {
     return (
       <div className="min-h-dvh w-full console-grid-bg text-white flex flex-col items-center justify-center p-6">
-        <div className="rounded-2xl bg-[#111827] border border-slate-700 p-6 text-center space-y-3">
-          <p className="font-display text-lg font-bold text-[#00E5FF]">MEMBUAT ROOM MULTIPLAYER...</p>
-          <p className="text-xs text-[#94A3B8]">Menghubungkan ke server konsol lokal...</p>
+        <div className="w-full max-w-md rounded-3xl bg-[#111827] border border-slate-700 p-6 text-center space-y-4 shadow-2xl">
+          <p className="font-display text-lg font-bold text-[#00E5FF]">
+            MEMBUAT ROOM MULTIPLAYER...
+          </p>
+          <p className="text-xs text-[#94A3B8]">
+            {transportMode === 'detecting'
+              ? 'Mendeteksi server lokal & koneksi jaringan...'
+              : wsState?.lastError || 'Menghubungkan ke server konsol...'}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onRetryConnection}
+              className="min-h-[42px] px-4 rounded-xl bg-[#00E5FF]/15 hover:bg-[#00E5FF]/25 border border-[#00E5FF]/60 text-[#00E5FF] text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>COBA LAGI</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSwitchToP2P}
+              className="min-h-[42px] px-4 rounded-xl bg-[#8B5CF6]/20 hover:bg-[#8B5CF6]/30 border border-[#8B5CF6]/60 text-purple-200 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>MODE CLOUD P2P</span>
+            </button>
+            <button
+              type="button"
+              onClick={onExitHome}
+              className="min-h-[42px] px-4 rounded-xl bg-[#080B14] hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+            >
+              Kembali
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -210,30 +260,62 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#080B14] border border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setUrlMode('lan')}
-                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                    urlMode === 'lan'
-                      ? 'bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40'
-                      : 'text-[#94A3B8] hover:text-white'
+              {transportMode === 'p2p' ? (
+                <div
+                  className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                    p2pStatus === 'ready'
+                      ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                      : p2pStatus === 'error'
+                        ? 'bg-rose-500/15 border-rose-500/45 text-rose-200'
+                        : 'bg-[#8B5CF6]/15 border-[#8B5CF6]/45 text-purple-200'
                   }`}
                 >
-                  Wi-Fi LAN IP ({serverInfo?.primaryIp || 'auto'})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUrlMode('origin')}
-                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                    urlMode === 'origin'
-                      ? 'bg-[#8B5CF6]/20 text-purple-200 border border-[#8B5CF6]/40'
-                      : 'text-[#94A3B8] hover:text-white'
-                  }`}
-                >
-                  URL Browser Ini
-                </button>
-              </div>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <Globe className="w-4 h-4 shrink-0" />
+                    <span>
+                      {p2pStatus === 'ready'
+                        ? 'Cloud P2P Siap · Scan QR dari HP mana saja'
+                        : p2pStatus === 'error'
+                          ? p2pError || 'Sinyal P2P terputus'
+                          : 'Menyiapkan sinyal Cloud P2P...'}
+                    </span>
+                  </span>
+                  {p2pStatus === 'error' && (
+                    <button
+                      type="button"
+                      onClick={onRetryConnection}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-display font-bold shrink-0 cursor-pointer"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#080B14] border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setUrlMode('lan')}
+                    className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      urlMode === 'lan'
+                        ? 'bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/40'
+                        : 'text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    Wi-Fi LAN IP ({serverInfo?.primaryIp || 'auto'})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUrlMode('origin')}
+                    className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      urlMode === 'origin'
+                        ? 'bg-[#8B5CF6]/20 text-purple-200 border border-[#8B5CF6]/40'
+                        : 'text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    URL Browser Ini
+                  </button>
+                </div>
+              )}
 
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#080B14] border border-slate-800">
                 <span className="font-mono-tabular text-[11px] text-slate-300 truncate flex-1">

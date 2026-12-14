@@ -93,6 +93,7 @@ export const ControllerPage: React.FC<ControllerPageProps> = ({
       roomToken: urlParams.token,
       sessionToken: roomSessionToken,
       autoReconnect: preferences.autoReconnect,
+      transport: urlParams.transport,
     });
 
     const unsubMsg = controllerSocket.onMessage((msg) => {

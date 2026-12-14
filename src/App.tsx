@@ -66,9 +66,15 @@ export default function App() {
     route === '/' || route === '/lobby' || route === '/game' || route === '/results';
 
   const {
+    transportMode,
+    p2pStatus,
+    p2pError,
+    wsState,
     room,
     inputsByPlayerRef,
     attachOrCreateRoom,
+    retryConnection,
+    switchToP2PMode,
     addPlayerSlot,
     removePlayerSlot,
     kickPlayer,
@@ -240,8 +246,14 @@ export default function App() {
       <>
         <LobbyPage
           room={room}
+          transportMode={transportMode}
+          p2pStatus={p2pStatus}
+          p2pError={p2pError}
+          wsState={wsState}
           soundEnabled={consoleSettings.soundEnabled}
           onAttachOrCreateRoom={() => attachOrCreateRoom()}
+          onRetryConnection={retryConnection}
+          onSwitchToP2P={switchToP2PMode}
           onAddPlayer={addPlayerSlot}
           onRemovePlayer={removePlayerSlot}
           onKickPlayer={kickPlayer}
